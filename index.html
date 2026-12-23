@@ -16,14 +16,14 @@ html,body{margin:0;height:100%;overflow:hidden;color:#fff6ea}
 html{background:#4a050b}
 body{background:#4a050b url(siden.webp) 42% 40%/cover}
 /* --b = sidenbandets bredd på skärmen. Allt annat mäts från den. */
-:root{--b:min(15.9vw,8.2vh);--y:31vh}
-@supports(height:1svh){:root{--b:min(15.9vw,8.2svh);--y:31svh}}
-@media(min-aspect-ratio:7/10){:root{--b:min(max(8.2vh,5.6vw),10.6vh);--y:29vh}}
-@media(max-height:500px){:root{--b:7.2vh;--y:21vh}}
+:root{--b:min(20vw,11.5vh);--y:28vh}
+@supports(height:1svh){:root{--b:min(20vw,11.5svh);--y:28svh}}
+@media(min-aspect-ratio:7/10){:root{--b:min(max(11vh,7vw),13vh);--y:26vh}}
+@media(max-height:500px){:root{--b:9.5vh;--y:20vh}}
 #rosett{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}
-#rosett img{position:absolute;max-width:none;width:calc(var(--b)*8.4);height:auto;left:calc(50% - var(--b)*4.2);top:calc(var(--y) - var(--b)*2.6)}
+#rosett img{position:absolute;max-width:none;width:calc(var(--b)*6.8);height:auto;left:calc(50% - var(--b)*3.4);top:calc(var(--y) - var(--b)*2.9)}
 #rosett canvas{position:absolute;inset:0;width:100%;height:100%}
-#las1{position:fixed;left:50%;top:calc(var(--y) + var(--b)*4.75);width:min(300px,78vw);margin:0;transform:translateX(-50%);text-align:center;transition:opacity .45s}
+#las1{position:fixed;left:50%;top:calc(var(--y) + var(--b)*3.6);width:min(300px,78vw);margin:0;transform:translateX(-50%);text-align:center;transition:opacity .45s}
 #las1.bort{opacity:0;pointer-events:none}
 label,#oppna,#svar{font:400 14px/20px "Hanken Grotesk",-apple-system,"Helvetica Neue",Arial,sans-serif;letter-spacing:.01em}
 label{display:block}
@@ -41,7 +41,7 @@ input::selection{background:#fff6ea40}
 </style>
 </head>
 <body>
-<div id="rosett" aria-hidden="true"><img src="rosett.webp" alt="" draggable="false"><canvas></canvas></div>
+<div id="rosett" aria-hidden="true"><img src="rosett.webp?v=77b63164" alt="" draggable="false"><canvas></canvas></div>
 <form id="las1" autocomplete="off">
   <label for="ord">Din dotters namn?</label><input id="ord" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" required>
   <button id="oppna"><span>Öppna</span></button>
@@ -51,50 +51,63 @@ input::selection{background:#fff6ea40}
 // ─── Rosetten: stillbild plus en bildserie som spelas när namnet är rätt (görs i verktyg/rosett) ───
 // Varje ruta i serien är färg ovanför täckning; WebGL sätter ihop dem till ett genomskinligt band.
 const Rosett = (() => {
-  const el = document.getElementById('rosett'), img = el.querySelector('img'), c = el.querySelector('canvas'), MS = 1000 / 30;
+  const el = document.getElementById('rosett'), img = el.querySelector('img'), c = el.querySelector('canvas'), MS = 1000 / 30, FRAM = 62, VILA = 125; // ruta då knappen tonar fram, och ruta då bandet ligger stilla över den
   const mat = () => { const m = document.createElement('i'); m.style.cssText = 'position:fixed;visibility:hidden;width:var(--b);height:var(--y)'; document.documentElement.append(m); const r = m.getBoundingClientRect(); m.remove(); return [r.width || 60, r.height] };
-  const val = innerWidth / mat()[0] > 8.4 ? 'bred' : 'smal', R = { smal: [-4.2, 4.2, -9, 2.6], bred: [-9, 9, -7.6, 2.6] }[val];
-  const data = fetch(`rosett-${val}.bin`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).then(d => { const v = new DataView(d), n = v.getUint32(0); let p = 4 + n * 4; return Array.from({ length: n }, (_, i) => { const l = v.getUint32(4 + i * 4), q = new Blob([new Uint8Array(d, p, l)], { type: 'image/webp' }); p += l; return q }) });
+  const val = innerWidth / mat()[0] > 5.5 ? 'bred' : 'smal', R = { smal: [-2.8, 2.8, -8.6, 2.9], bred: [-8.8, 8.8, -7.6, 2.9] }[val];
+  const data = fetch(`rosett-${val}.bin?v=77b63164`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).then(d => { const v = new DataView(d), n = v.getUint32(0); let p = 4 + n * 4; return Array.from({ length: n }, (_, i) => { const l = v.getUint32(4 + i * 4), q = new Blob([new Uint8Array(d, p, l)], { type: 'image/webp' }); p += l; return q }) });
   data.catch(() => {});
   const avkoda = q => self.createImageBitmap ? createImageBitmap(q) : new Promise((ok, nej) => { const i = new Image(), u = URL.createObjectURL(q); i.onload = () => { URL.revokeObjectURL(u); ok(i) }; i.onerror = nej; i.src = u });
   function malare() {
     const g = c.getContext('webgl', { alpha: true, antialias: false, depth: false }); if (!g) return null;
-    const [b, Y] = mat(), W = innerWidth, H = innerHeight, d = Math.min(2, devicePixelRatio || 1); c.width = W * d; c.height = H * d;
     const p = g.createProgram(), sk = (t, k) => { const s = g.createShader(t); g.shaderSource(s, k); g.compileShader(s); g.attachShader(p, s) };
     sk(g.VERTEX_SHADER, 'attribute vec2 a;uniform vec4 r;varying vec2 t;void main(){t=a;gl_Position=vec4(mix(r.x,r.z,a.x),mix(r.y,r.w,a.y),0.,1.);}');
     sk(g.FRAGMENT_SHADER, 'precision highp float;varying vec2 t;uniform sampler2D s;uniform float e;void main(){float y=clamp(t.y,e,1.-e)*.5;float a=texture2D(s,vec2(t.x,y+.5)).g;a=clamp((a-.012)/.976,0.,1.);gl_FragColor=vec4(min(texture2D(s,vec2(t.x,y)).rgb,vec3(a)),a)*(1.-smoothstep(.9,.995,t.y));}');
     g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return null; g.useProgram(p);
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), g.STATIC_DRAW); const la = g.getAttribLocation(p, 'a'); g.enableVertexAttribArray(la); g.vertexAttribPointer(la, 2, g.FLOAT, false, 0, 0);
-    const x = v => (W / 2 + v * b) / W * 2 - 1, y = v => 1 - (Y - v * b) / H * 2; g.uniform4f(g.getUniformLocation(p, 'r'), x(R[0]), y(R[3]), x(R[1]), y(R[2]));
+    const lr = g.getUniformLocation(p, 'r'), e = g.getUniformLocation(p, 'e');
+    const matt = () => { const [b, Y] = mat(), W = innerWidth, H = innerHeight, d = Math.min(2, devicePixelRatio || 1); c.width = W * d; c.height = H * d; g.viewport(0, 0, c.width, c.height);
+    const x = v => (W / 2 + v * b) / W * 2 - 1, y = v => 1 - (Y - v * b) / H * 2; g.uniform4f(lr, x(R[0]), y(R[3]), x(R[1]), y(R[2]));
+      el.style.maskImage = el.style.webkitMaskImage = W / b > 17.2 ? `linear-gradient(90deg,#0000 calc(50% - ${b * 8.7}px),#000 calc(50% - ${b * 7.2}px),#000 calc(50% + ${b * 7.2}px),#0000 calc(50% + ${b * 8.7}px))` : '' };
+    matt();
     g.bindTexture(g.TEXTURE_2D, g.createTexture()); for (const [k, v] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, k, v);
-    const e = g.getUniformLocation(p, 'e'); g.viewport(0, 0, c.width, c.height);
-    if (W / b > 17.6) el.style.maskImage = el.style.webkitMaskImage = `linear-gradient(90deg,#0000 calc(50% - ${b * 8.9}px),#000 calc(50% - ${b * 7}px),#000 calc(50% + ${b * 7}px),#0000 calc(50% + ${b * 8.9}px))`;
-    return m => { g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, m); g.uniform1f(e, 1.5 / m.height); g.drawArrays(g.TRIANGLE_STRIP, 0, 4) };
+    const dra = () => g.drawArrays(g.TRIANGLE_STRIP, 0, 4); let ritat = false;
+    const om = () => { if (el.isConnected && ritat) { matt(); dra() } }; addEventListener('resize', om);
+    return { rita(m) { g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, m); g.uniform1f(e, 1.5 / m.height); dra(); ritat = true }, slang() { removeEventListener('resize', om); g.getExtension('WEBGL_lose_context')?.loseContext() } };
   }
-  const tona = async framme => { framme(); el.style.transition = 'opacity .8s'; el.style.opacity = 0; await new Promise(r => setTimeout(r, 800)); el.remove() };
-  // spelar serien och ropar framme() när bandet nästan är borta, så att kortet kan tona fram
+  const vanta = ms => new Promise(r => setTimeout(r, ms));
+  const tona = async till => { el.style.transition = 'opacity .8s'; el.style.opacity = till; await vanta(800) };
+  let mal, s, buf, spela = null, i = -1; const stada = () => { mal?.slang(); mal = null; el.remove() };
+  // spelar serien fram till slutruta; ropar framme() när öglorna lösts upp, så att knappen kan tona fram under bandet
+  const hamta = k => { if (k < s.length && !buf.has(k)) { const o = {}; buf.set(k, o); o.p = avkoda(s[k]).then(m => { o.m = m }) } };
+  let slutruta = VILA;
+  const kor = framme => spela = new Promise((slut, nej) => { let t0 = 0, senast = performance.now(); const i0 = i;
+    const steg = n => { try { t0 = t0 || n; const vill = Math.min(slutruta, i0 + 1 + Math.floor((n - t0) / MS));
+      if (vill > i) { let j = Math.min(vill, i + 2); while (j > i && !buf.get(j)?.m) j--; // sen avkodning: vänta in rutan i stället för att hoppa
+        if (j > i) { mal.rita(buf.get(j).m); if (i < 0) img.style.visibility = 'hidden'; for (const [k, o] of buf) if (k <= j) { o.p.then(() => o.m.close?.()); buf.delete(k) } i = j; senast = n }
+        else if (n - senast > 3000) return nej();
+        if (vill > i) t0 = n - (i - i0 - 1) * MS; for (let k = i + 1; k <= i + 6; k++) hamta(k) }
+      if (i >= FRAM) framme?.();
+      if (i >= slutruta) return slut(); requestAnimationFrame(steg) } catch (e) { nej(e) } }; requestAnimationFrame(steg) });
   async function knytUpp(framme) {
+    let sagt = false; const f = () => { if (!sagt) { sagt = true; framme() } };
     try {
-      if (matchMedia('(prefers-reduced-motion:reduce)').matches) return tona(framme);
-      const s = await Promise.race([data, new Promise((_, nej) => setTimeout(nej, 6000))]), rita = malare(); if (!rita) return tona(framme);
-      const buf = new Map(), hamta = i => { if (i < s.length && !buf.has(i)) { const o = {}; buf.set(i, o); o.p = avkoda(s[i]).then(m => { o.m = m }) } };
-      for (let i = 0; i < 6; i++) hamta(i); await Promise.all([...buf.values()].map(o => o.p));
-      let i = -1, t0 = 0, sagt = false, senast = performance.now();
-      await new Promise((slut, nej) => { const steg = n => { try { t0 = t0 || n; const vill = Math.min(s.length - 1, Math.floor((n - t0) / MS));
-        if (vill > i) { let j = Math.min(vill, i + 2); while (j > i && !buf.get(j)?.m) j--; // sen avkodning: vänta in rutan i stället för att hoppa
-          if (j > i) { rita(buf.get(j).m); if (i < 0) img.style.visibility = 'hidden'; for (const [k, o] of buf) if (k <= j) { o.p.then(() => o.m.close?.()); buf.delete(k) } i = j; senast = n }
-          else if (n - senast > 3000) return nej();
-          if (vill > i) t0 = n - (i + 1) * MS; for (let k = i + 1; k <= i + 8; k++) hamta(k) }
-        if (!sagt && i >= s.length * .74) { sagt = true; framme() }
-        if (i >= s.length - 1) return slut(); requestAnimationFrame(steg) } catch (e) { nej(e) } }; requestAnimationFrame(steg) });
-      el.remove();
-    } catch { await tona(framme) }
+      s = await Promise.race([data, vanta(6000).then(() => { throw 0 })]); mal = malare(); if (!mal) throw 0; buf = new Map();
+      if (matchMedia('(prefers-reduced-motion:reduce)').matches) { await tona(0); i = VILA - 1; hamta(VILA); await kor(f); img.style.visibility = 'hidden'; await tona(1); return }
+      for (let k = 0; k < 6; k++) hamta(k); await Promise.all([...buf.values()].map(o => o.p));
+      await kor(f);
+    } catch { f(); await tona(0); stada() }
   }
-  return { knytUpp, nej() { el.classList.remove('nej'); void el.offsetWidth; el.classList.add('nej') }, el };
+  // när man trycker på knappen glider bandet undan
+  async function bort() {
+    if (!mal || !el.isConnected) return;
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) { await tona(0); return stada() }
+    slutruta = s.length - 1; try { await spela; if (i < slutruta) await kor() } catch { await tona(0) } stada();
+  }
+  return { knytUpp, bort, nej() { el.classList.remove('nej'); void el.offsetWidth; el.classList.add('nej') }, el };
 })();
 // Kortet ligger krypterat i paket.bin (AES-256-GCM). Nyckeln kräver både koden efter # i QR-länken och namnet.
 const VARV = 600000, KOD = location.hash.slice(1), form = document.getElementById('las1'), ord = document.getElementById('ord'), knapp = document.getElementById('oppna'), svar = document.getElementById('svar');
-const hamta = () => fetch('paket.bin?v=fe0ec3c3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer() });
+const hamta = () => fetch('paket.bin?v=77b63164').then(r => { if (!r.ok) throw 0; return r.arrayBuffer() });
 let paket = hamta(); paket.catch(() => {});
 form.addEventListener('submit', async e => {
   e.preventDefault(); if (!KOD) { svar.textContent = 'Skanna QR-koden för att öppna kortet.'; return } knapp.disabled = true; svar.textContent = 'Öppnar …'; form.classList.remove('nej');
@@ -113,11 +126,11 @@ form.addEventListener('submit', async e => {
   const skript = [...sida.querySelectorAll('script')].map(s => s.getAttribute('src') ? text[s.getAttribute('src')] : s.textContent); sida.querySelectorAll('script').forEach(s => s.remove());
   await Promise.all([...sida.querySelectorAll('img')].map(i => { const t = new Image(); t.src = i.getAttribute('src'); return t.decode().catch(() => {}) }));
   if (matchMedia('(pointer:coarse)').matches) await new Promise(r => setTimeout(r, 380)); scrollTo(0, 0); // tangentbordet hinner fällas ner
-  const spel = document.createElement('style'); // kortets knapp och mistel väntar tills bandet glidit undan
-  spel.textContent = '#hang{opacity:0;transition:opacity .9s}#hang #mistel{translate:0 -14%}#hang.fram{opacity:1}#hang.fram #mistel{translate:0 0;transition:translate 1.3s cubic-bezier(.2,.8,.2,1)}#hang:not(.fram){pointer-events:none}';
+  const spel = document.createElement('style'); // kortets knapp väntar tills öglorna lösts upp
+  spel.textContent = '#hang{opacity:0;transition:opacity .9s}#hang.fram{opacity:1}#hang:not(.fram){pointer-events:none}'; window.ROSETTBORT = Rosett.bort;
   let slappt; window.ROSETT = new Promise(r => slappt = r); document.documentElement.append(form, Rosett.el); const lasstil = document.getElementById('lasstil');
   const upp = Rosett.knytUpp(() => document.getElementById('hang').classList.add('fram'));
-  lasstil.after(stil, spel); document.body.innerHTML = sida.body.innerHTML; upp.then(() => { form.remove(); lasstil.remove(); slappt(); setTimeout(() => spel.remove(), 1500) });
+  lasstil.after(stil, spel); document.body.innerHTML = sida.body.innerHTML; upp.then(() => { form.remove(); lasstil.textContent = '#rosett{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}#rosett img{position:absolute;visibility:hidden}#rosett canvas{position:absolute;inset:0;width:100%;height:100%}'; slappt(); setTimeout(() => spel.remove(), 1500) });
   for (const s of skript) { const el = document.createElement('script'); el.textContent = s; document.body.append(el) }
 });
 </script>
