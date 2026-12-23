@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#4a050b">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&family=Hanken+Grotesk:wght@400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&family=Hanken+Grotesk:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style id="lasstil">
 :root{color-scheme:only light}
 *{box-sizing:border-box}
@@ -41,7 +41,7 @@ input::selection{background:#fff6ea40}
 </style>
 </head>
 <body>
-<div id="rosett" aria-hidden="true"><img src="rosett.webp?v=0c5f9b47" alt="" draggable="false"><canvas></canvas></div>
+<div id="rosett" aria-hidden="true"><img src="rosett.webp?v=789bcea9" alt="" draggable="false"><canvas></canvas></div>
 <form id="las1" autocomplete="off">
   <label for="ord">Din dotters namn?</label><input id="ord" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" required>
   <button id="oppna"><span>Öppna</span></button>
@@ -54,8 +54,18 @@ const Rosett = (() => {
   const el = document.getElementById('rosett'), img = el.querySelector('img'), c = el.querySelector('canvas'), MS = 1000 / 30, FRAM = 95, VILA = 145; // ruta då knappen tonar fram, och ruta då bandet ligger stilla över den
   const mat = () => { const m = document.createElement('i'); m.style.cssText = 'position:fixed;visibility:hidden;width:var(--b);height:var(--ly);top:var(--yk)'; document.documentElement.append(m); const r = m.getBoundingClientRect(); m.remove(); return [r.width || 60, r.height, r.top] };
   const val = innerWidth / mat()[0] > 5.2 ? 'bred' : 'smal', R = { smal: [-2.8, 2.8, -8.6, 2.9], bred: [-8.8, 8.8, -7.6, 2.9] }[val];
-  const data = fetch(`rosett-${val}.bin?v=0c5f9b47`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).then(d => { const v = new DataView(d), n = v.getUint32(0); let p = 4 + n * 4; return Array.from({ length: n }, (_, i) => { const l = v.getUint32(4 + i * 4), q = new Blob([new Uint8Array(d, p, l)], { type: 'image/webp' }); p += l; return q }) });
-  data.catch(() => {});
+  // Serien strömmas: varje ruta blir klar så fort den kommit, och bandet börjar röra sig när resten hinner fram under tiden
+  const vantor = [], ruta = k => { if (!vantor[k]) { const o = {}; o.p = new Promise((r, n) => { o.ok = r; o.nej = n }); o.p.catch(() => {}); vantor[k] = o } return vantor[k] };
+  let antal = 0, redoOk; const redo = new Promise(r => redoOk = r);
+  const data = (async () => {
+    const r = await fetch(`rosett-${val}.bin?v=789bcea9`); if (!r.ok) throw 0; const q = r.body.getReader(), t0 = performance.now(); let d = new Uint8Array(0), f = 0, slut = null, k = 0;
+    for (;;) { const { done, value } = await q.read(); if (done) break;
+      if (slut) { d.set(value, f); f += value.length } else { const e = new Uint8Array(f + value.length); e.set(d); e.set(value, f); d = e; f = e.length;
+        if (f >= 4) { const v = new DataView(d.buffer), n = v.getUint32(0); if (f >= 4 + n * 4) { slut = [4 + n * 4]; for (let i = 0; i < n; i++) slut.push(slut[i] + v.getUint32(4 + i * 4)); const e = new Uint8Array(slut[n]); e.set(d); d = e; antal = n } } }
+      if (!slut) continue; while (k < antal && f >= slut[k + 1]) { ruta(k).ok(new Blob([d.subarray(slut[k], slut[k + 1])], { type: 'image/webp' })); k++ }
+      if (k > 12 && (slut[antal] - f) / (f / (performance.now() - t0)) < (VILA - 20) * MS * .7) redoOk() }
+    if (k < antal || !k) throw 0; redoOk();
+  })();
   const avkoda = q => self.createImageBitmap ? createImageBitmap(q) : new Promise((ok, nej) => { const i = new Image(), u = URL.createObjectURL(q); i.onload = () => { URL.revokeObjectURL(u); ok(i) }; i.onerror = nej; i.src = u });
   function malare() {
     const g = c.getContext('webgl', { alpha: true, antialias: false, depth: false }); if (!g) return null;
@@ -79,16 +89,16 @@ const Rosett = (() => {
   }
   const vanta = ms => new Promise(r => setTimeout(r, ms));
   const tona = async till => { el.style.transition = 'opacity .8s'; el.style.opacity = till; await vanta(800) };
-  let mal, s, buf, spela = null, i = -1; const stada = () => { mal?.slang(); mal = null; el.remove() };
+  let mal, buf, spela = null, i = -1; const stada = () => { mal?.slang(); mal = null; el.remove() };
   // spelar serien fram till slutruta; ropar framme() när öglorna lösts upp, så att knappen kan tona fram under bandet
-  const hamta = k => { if (k < s.length && !buf.has(k)) { const o = {}; buf.set(k, o); o.p = avkoda(s[k]).then(m => { o.m = m }) } };
+  const hamta = k => { if (k < antal && !buf.has(k)) { const o = {}; buf.set(k, o); o.p = ruta(k).p.then(avkoda).then(m => { o.m = m }); o.p.catch(() => {}) } };
   let slutruta = VILA;
   const kor = framme => spela = new Promise((ok, fel) => { let t0 = 0, senast = performance.now(), livs = senast, klar = false; const i0 = i;
     // vakt: om webbläsaren slutar rita (utan att sidan är dold) går kortet vidare ändå
     const vakt = setInterval(() => { const n = performance.now(); if (document.hidden) livs = n; else if (n - livs > 4000) nej() }, 500), av = () => { klar = true; clearInterval(vakt) }, slut = () => { av(); ok() }, nej = e => { av(); fel(e) };
     const steg = n => { if (klar) return; try { livs = performance.now(); if (n - senast > 1000 && buf.get(i + 1)?.m) senast = n; t0 = t0 || n; const vill = Math.min(slutruta, i0 + 1 + Math.floor((n - t0) / MS));
       if (vill > i) { let j = Math.min(vill, i + 2); while (j > i && !buf.get(j)?.m) j--; // sen avkodning: vänta in rutan i stället för att hoppa
-        if (j > i) { mal.rita(buf.get(j).m, j); if (i < 0) img.style.visibility = 'hidden'; for (const [k, o] of buf) if (k <= j) { o.p.then(() => o.m.close?.()); buf.delete(k) } i = j; senast = n }
+        if (j > i) { mal.rita(buf.get(j).m, j); if (i < 0) img.style.visibility = 'hidden'; for (const [k, o] of buf) if (k <= j) { o.p.then(() => o.m.close?.()).catch(() => {}); buf.delete(k) } i = j; senast = n }
         else if (n - senast > 3000) return nej();
         if (vill > i) t0 = n - (i - i0 - 1) * MS; for (let k = i + 1; k <= i + 6; k++) hamta(k) }
       if (i >= FRAM) framme?.();
@@ -96,7 +106,7 @@ const Rosett = (() => {
   async function knytUpp(framme) {
     let sagt = false; const f = () => { if (!sagt) { sagt = true; framme() } };
     try {
-      s = await Promise.race([data, vanta(6000).then(() => { throw 0 })]); mal = malare(); if (!mal) throw 0; buf = new Map();
+      await Promise.race([redo, data.then(() => redo), vanta(9000).then(() => { throw 0 })]); mal = malare(); if (!mal) throw 0; buf = new Map();
       if (matchMedia('(prefers-reduced-motion:reduce)').matches) { await tona(0); i = VILA - 1; hamta(VILA); await kor(f); img.style.visibility = 'hidden'; await tona(1); return }
       for (let k = 0; k < 6; k++) hamta(k); await Promise.race([Promise.all([...buf.values()].map(o => o.p)), vanta(5000).then(() => { throw 0 })]);
       await kor(f);
@@ -106,36 +116,39 @@ const Rosett = (() => {
   async function bort() {
     if (!mal || !el.isConnected) return;
     if (matchMedia('(prefers-reduced-motion:reduce)').matches) { await tona(0); return stada() }
-    slutruta = s.length - 1; try { await spela; if (i < slutruta) await kor() } catch { await tona(0) } stada();
+    slutruta = antal - 1; try { await spela; if (i < slutruta) await kor() } catch { await tona(0) } stada();
   }
-  return { knytUpp, bort, nej() { el.classList.remove('nej'); void el.offsetWidth; el.classList.add('nej') }, el };
+  return { klar: data.catch(() => {}), knytUpp, bort, nej() { el.classList.remove('nej'); void el.offsetWidth; el.classList.add('nej') }, el };
 })();
 // Kortet ligger krypterat i paket.bin (AES-256-GCM). Nyckeln kräver både koden efter # i QR-länken och namnet.
 const VARV = 600000, KOD = location.hash.slice(1), form = document.getElementById('las1'), ord = document.getElementById('ord'), knapp = document.getElementById('oppna'), svar = document.getElementById('svar');
-const hamta = () => fetch('paket.bin?v=0c5f9b47').then(r => { if (!r.ok) throw 0; return r.arrayBuffer() });
+const hamta = (n = '') => fetch(`paket${n}.bin?v=789bcea9`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() });
+// Resten hämtas ett paket i taget medan man läser och skriver. Tappas nätet försöker den igen.
+const ANTAL = 8, delar = Array.from({ length: ANTAL + 1 }, () => { const o = {}; o.p = new Promise(r => o.ok = r); return o });
+(async () => { await Rosett.klar; for (let n = 2; n <= ANTAL; n++) for (let v = 500; ; v = Math.min(8000, v * 2)) try { delar[n].ok(await hamta(n)); break } catch { await new Promise(r => setTimeout(r, v)) } })();
+const packaUpp = klar => { const l = new DataView(klar.buffer).getUint32(0), info = JSON.parse(new TextDecoder().decode(klar.subarray(4, 4 + l))), ut = {}; for (const f of info.filer) { const d = klar.subarray(4 + l + f.fran, 4 + l + f.fran + f.langd); ut[f.namn] = f.text ? new TextDecoder().decode(d) : URL.createObjectURL(new Blob([d], { type: f.typ })) } return [ut, info] };
 let paket = hamta(); paket.catch(() => {});
 form.addEventListener('submit', async e => {
   e.preventDefault(); if (!KOD) { svar.textContent = 'Skanna QR-koden för att öppna kortet.'; return } knapp.disabled = true; svar.textContent = 'Öppnar …'; form.classList.remove('nej');
   let b; try { b = new Uint8Array(await paket) } catch { paket = hamta(); paket.catch(() => {}); svar.textContent = 'Kortet kunde inte hämtas. Kolla nätet och försök igen.'; knapp.disabled = false; return }
-  let klar;
+  let klar, n;
   try {
     const rent = ord.value.normalize('NFC').trim().toLowerCase(), k = await crypto.subtle.importKey('raw', new TextEncoder().encode(KOD + ':' + rent), 'PBKDF2', false, ['deriveKey']);
-    const n = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b.slice(0, 16), iterations: VARV }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    n = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b.slice(0, 16), iterations: VARV }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
     klar = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(16, 28) }, n, b.subarray(28)));
   } catch { svar.textContent = 'Det var inte rätt namn. Försök igen.'; form.classList.add('nej'); Rosett.nej(); knapp.disabled = false; ord.select(); return }
-  const l = new DataView(klar.buffer).getUint32(0), info = JSON.parse(new TextDecoder().decode(klar.subarray(4, 4 + l))), url = {}, text = {};
-  for (const f of info.filer) { const d = klar.subarray(4 + l + f.fran, 4 + l + f.fran + f.langd); if (f.text) text[f.namn] = new TextDecoder().decode(d); else url[f.namn] = URL.createObjectURL(new Blob([d], { type: f.typ })) }
-  window.FIL = s => url[s] || s; ord.blur(); svar.textContent = ''; form.classList.add('bort');
+  const [text, info] = packaUpp(klar), oppnade = {};
+  const del = i => oppnade[i] ||= delar[i].p.then(async d => { const q = new Uint8Array(d); delar[i].p = null; return packaUpp(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: q.slice(0, 12) }, n, q.subarray(12))))[0] });
+  window.HAMTA = async s => (await del(info.plats[s]))[s]; ord.blur(); svar.textContent = ''; form.classList.add('bort');
   const sida = new DOMParser().parseFromString(text['index.html'], 'text/html'), stil = document.createElement('style');
-  stil.textContent = sida.querySelector('style').textContent; for (const el of sida.querySelectorAll('[src]')) if (url[el.getAttribute('src')]) el.setAttribute('src', url[el.getAttribute('src')]);
+  stil.textContent = sida.querySelector('style').textContent; for (const el of sida.querySelectorAll('audio')) { el.dataset.fil = el.getAttribute('src'); el.removeAttribute('src') }
   const skript = [...sida.querySelectorAll('script')].map(s => s.getAttribute('src') ? text[s.getAttribute('src')] : s.textContent); sida.querySelectorAll('script').forEach(s => s.remove());
-  await Promise.all([...sida.querySelectorAll('img')].map(i => { const t = new Image(); t.src = i.getAttribute('src'); return t.decode().catch(() => {}) }));
-  if (matchMedia('(pointer:coarse)').matches) await new Promise(r => setTimeout(r, 380)); scrollTo(0, 0); // tangentbordet hinner fällas ner
+  if (matchMedia('(pointer:coarse)').matches) await new Promise(r => setTimeout(r, 300)); scrollTo(0, 0); // tangentbordet hinner fällas ner
   const spel = document.createElement('style'); // kortets knapp väntar tills öglorna lösts upp
   spel.textContent = '#hang{opacity:0;transition:opacity .9s}#hang.fram{opacity:1}#hang:not(.fram){pointer-events:none}'; window.ROSETTBORT = Rosett.bort;
   let slappt; window.ROSETT = new Promise(r => slappt = r); document.documentElement.append(form, Rosett.el); const lasstil = document.getElementById('lasstil');
-  const upp = Rosett.knytUpp(() => document.getElementById('hang').classList.add('fram'));
-  lasstil.after(stil, spel); document.body.innerHTML = sida.body.innerHTML; upp.then(() => { form.remove(); lasstil.textContent = '#rosett{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}#rosett img{position:absolute;visibility:hidden}#rosett canvas{position:absolute;inset:0;width:100%;height:100%}'; slappt(); setTimeout(() => spel.remove(), 1500) });
+  let musik; const upp = Rosett.knytUpp(() => Promise.race([musik, new Promise(r => setTimeout(r, 6000))]).then(() => document.getElementById('hang').classList.add('fram'))); // ljudet måste finnas när man trycker, annars tystar telefonen det
+  lasstil.after(stil, spel); document.body.innerHTML = sida.body.innerHTML; [musik] = [...document.querySelectorAll('audio')].map(async a => { a.src = await HAMTA(a.dataset.fil) }); upp.then(() => { form.remove(); lasstil.textContent = '#rosett{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}#rosett img{position:absolute;visibility:hidden}#rosett canvas{position:absolute;inset:0;width:100%;height:100%}'; slappt(); setTimeout(() => spel.remove(), 1500) });
   for (const s of skript) { const el = document.createElement('script'); el.textContent = s; document.body.append(el) }
 });
 </script>
