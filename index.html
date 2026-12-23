@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<title>God jul</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#4a050b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&family=Hanken+Grotesk:wght@400&display=swap" rel="stylesheet">
+<style id="lasstil">
+:root{color-scheme:only light}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;color:#fff6ea}
+html{background:#4a050b}
+body{background:#4a050b url(siden.webp) 42% 40%/cover}
+#las1{--d:clamp(228px,36vmin,330px);--h:calc(56vh - var(--d)*.27)}
+#skiva{position:fixed;left:50%;top:56%;width:var(--d);height:var(--d);margin:calc(var(--d)*-.5) 0 0 calc(var(--d)*-.5);border-radius:50%;background:radial-gradient(circle at 30% 22%,#fffcf6,#f5eee2 55%,#e2d6c2);box-shadow:inset 0 0 0 1px #ffffffa0,0 2px 0 #b7a78c,0 calc(var(--d)*.05) calc(var(--d)*.1) #14000273,0 calc(var(--d)*.14) calc(var(--d)*.3) #14000299;color:#5c0c12;text-align:center}
+#skiva::before{content:"";position:absolute;inset:4.8%;border-radius:50%;box-shadow:inset 0 0 0 1px #70583647,0 1px 0 #fff}
+label{position:absolute;left:0;right:0;top:35%;font:400 14px/20px "Hanken Grotesk",-apple-system,"Helvetica Neue",Arial,sans-serif}
+input{position:absolute;left:20%;width:60%;top:45%;height:44px;padding:0;border:0;border-bottom:1px solid #5c0c1266;border-radius:0;background:none;outline:none;color:#5c0c12;caret-color:#a7141c;text-align:center;font:italic 500 calc(var(--d)*.135)/1.1 "Cormorant Garamond",Baskerville,Georgia,serif;-webkit-appearance:none}
+input:focus{border-color:#5c0c12}
+#oppna{position:absolute;left:50%;top:68%;transform:translateX(-50%);min-height:44px;padding:0 18px;border:0;background:none;color:#5c0c12;font:400 14px/20px "Hanken Grotesk",-apple-system,"Helvetica Neue",Arial,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#oppna span{border-bottom:1px solid currentColor;padding-bottom:2px}
+#oppna:focus-visible{outline:1px solid #5c0c12}
+#oppna:disabled{opacity:.6;cursor:default}
+#kvist{position:fixed;left:50%;top:0;height:var(--h);aspect-ratio:1395/1531;margin-left:calc(var(--h)*-.13);pointer-events:none}
+#kvist img{position:absolute;left:0;top:0;width:100%;height:100%}
+#kvist img:first-child{left:-1%;top:5%;width:114%;height:112%;opacity:.62}
+#svar{position:fixed;left:0;right:0;top:calc(56% + var(--d)*.5 + 34px);margin:0;text-align:center;font:400 14px/20px "Hanken Grotesk",-apple-system,"Helvetica Neue",Arial,sans-serif}
+.nej #skiva{animation:nej .4s}
+@keyframes nej{20%,60%{translate:-7px}40%,80%{translate:7px}}
+@media(prefers-reduced-motion:reduce){.nej #skiva{animation:none}}
+</style>
+</head>
+<body>
+<form id="las1" autocomplete="off">
+  <div id="skiva"><label for="ord">Din dotters namn?</label><input id="ord" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" required><button id="oppna"><span>Öppna</span></button></div>
+  <div id="kvist"><img src="mistelskugga.webp" alt=""><img src="mistel.webp" alt=""></div>
+  <p id="svar" role="status"></p>
+</form>
+<script>
+// Kortet ligger krypterat i paket.bin (AES-256-GCM). Nyckeln kräver både koden efter # i QR-länken och namnet.
+const VARV = 600000, KOD = location.hash.slice(1), form = document.getElementById('las1'), ord = document.getElementById('ord'), knapp = document.getElementById('oppna'), svar = document.getElementById('svar');
+const hamta = () => fetch('paket.bin?v=fc2d31ba').then(r => { if (!r.ok) throw 0; return r.arrayBuffer() });
+let paket = hamta(); paket.catch(() => {});
+form.addEventListener('submit', async e => {
+  e.preventDefault(); if (!KOD) { svar.textContent = 'Skanna QR-koden för att öppna kortet.'; return } knapp.disabled = true; svar.textContent = 'Öppnar …'; form.classList.remove('nej');
+  let b; try { b = new Uint8Array(await paket) } catch { paket = hamta(); paket.catch(() => {}); svar.textContent = 'Kortet kunde inte hämtas. Kolla nätet och försök igen.'; knapp.disabled = false; return }
+  let klar;
+  try {
+    const rent = ord.value.normalize('NFC').trim().toLowerCase(), k = await crypto.subtle.importKey('raw', new TextEncoder().encode(KOD + ':' + rent), 'PBKDF2', false, ['deriveKey']);
+    const n = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b.slice(0, 16), iterations: VARV }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    klar = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(16, 28) }, n, b.subarray(28)));
+  } catch { svar.textContent = 'Det var inte rätt namn. Försök igen.'; form.classList.add('nej'); knapp.disabled = false; ord.select(); return }
+  const l = new DataView(klar.buffer).getUint32(0), info = JSON.parse(new TextDecoder().decode(klar.subarray(4, 4 + l))), url = {}, text = {};
+  for (const f of info.filer) { const d = klar.subarray(4 + l + f.fran, 4 + l + f.fran + f.langd); if (f.text) text[f.namn] = new TextDecoder().decode(d); else url[f.namn] = URL.createObjectURL(new Blob([d], { type: f.typ })) }
+  window.FIL = s => url[s] || s; ord.blur();
+  const sida = new DOMParser().parseFromString(text['index.html'], 'text/html'), stil = document.createElement('style');
+  stil.textContent = sida.querySelector('style').textContent; for (const el of sida.querySelectorAll('[src]')) if (url[el.getAttribute('src')]) el.setAttribute('src', url[el.getAttribute('src')]);
+  const skript = [...sida.querySelectorAll('script')].map(s => s.getAttribute('src') ? text[s.getAttribute('src')] : s.textContent); sida.querySelectorAll('script').forEach(s => s.remove());
+  await Promise.all([...sida.querySelectorAll('img')].map(i => { const t = new Image(); t.src = i.getAttribute('src'); return t.decode().catch(() => {}) }));
+  document.getElementById('lasstil').replaceWith(stil); document.body.innerHTML = sida.body.innerHTML; scrollTo(0, 0);
+  for (const s of skript) { const el = document.createElement('script'); el.textContent = s; document.body.append(el) }
+});
+</script>
+</body>
+</html>
