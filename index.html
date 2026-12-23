@@ -31,7 +31,6 @@ input{display:block;width:100%;height:50px;margin:2px 0 0;padding:0;border:0;bor
 input:focus{border-color:#fff6ea}
 input::selection{background:#fff6ea40}
 #oppna{min-height:44px;margin-top:4px;padding:0 18px;border:0;background:none;color:#fff6ea;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#oppna span{border-bottom:1px solid currentColor;padding-bottom:2px}
 #oppna:focus-visible{outline:1px solid #fff6ea}
 #oppna:disabled{opacity:.6;cursor:default}
 #svar{margin:0;min-height:20px}
@@ -41,7 +40,7 @@ input::selection{background:#fff6ea40}
 </style>
 </head>
 <body>
-<div id="rosett" aria-hidden="true"><img src="rosett.webp?v=77b63164" alt="" draggable="false"><canvas></canvas></div>
+<div id="rosett" aria-hidden="true"><img src="rosett.webp?v=8916df96" alt="" draggable="false"><canvas></canvas></div>
 <form id="las1" autocomplete="off">
   <label for="ord">Din dotters namn?</label><input id="ord" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" required>
   <button id="oppna"><span>Öppna</span></button>
@@ -54,7 +53,7 @@ const Rosett = (() => {
   const el = document.getElementById('rosett'), img = el.querySelector('img'), c = el.querySelector('canvas'), MS = 1000 / 30, FRAM = 62, VILA = 125; // ruta då knappen tonar fram, och ruta då bandet ligger stilla över den
   const mat = () => { const m = document.createElement('i'); m.style.cssText = 'position:fixed;visibility:hidden;width:var(--b);height:var(--y)'; document.documentElement.append(m); const r = m.getBoundingClientRect(); m.remove(); return [r.width || 60, r.height] };
   const val = innerWidth / mat()[0] > 5.5 ? 'bred' : 'smal', R = { smal: [-2.8, 2.8, -8.6, 2.9], bred: [-8.8, 8.8, -7.6, 2.9] }[val];
-  const data = fetch(`rosett-${val}.bin?v=77b63164`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).then(d => { const v = new DataView(d), n = v.getUint32(0); let p = 4 + n * 4; return Array.from({ length: n }, (_, i) => { const l = v.getUint32(4 + i * 4), q = new Blob([new Uint8Array(d, p, l)], { type: 'image/webp' }); p += l; return q }) });
+  const data = fetch(`rosett-${val}.bin?v=8916df96`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).then(d => { const v = new DataView(d), n = v.getUint32(0); let p = 4 + n * 4; return Array.from({ length: n }, (_, i) => { const l = v.getUint32(4 + i * 4), q = new Blob([new Uint8Array(d, p, l)], { type: 'image/webp' }); p += l; return q }) });
   data.catch(() => {});
   const avkoda = q => self.createImageBitmap ? createImageBitmap(q) : new Promise((ok, nej) => { const i = new Image(), u = URL.createObjectURL(q); i.onload = () => { URL.revokeObjectURL(u); ok(i) }; i.onerror = nej; i.src = u });
   function malare() {
@@ -107,7 +106,7 @@ const Rosett = (() => {
 })();
 // Kortet ligger krypterat i paket.bin (AES-256-GCM). Nyckeln kräver både koden efter # i QR-länken och namnet.
 const VARV = 600000, KOD = location.hash.slice(1), form = document.getElementById('las1'), ord = document.getElementById('ord'), knapp = document.getElementById('oppna'), svar = document.getElementById('svar');
-const hamta = () => fetch('paket.bin?v=77b63164').then(r => { if (!r.ok) throw 0; return r.arrayBuffer() });
+const hamta = () => fetch('paket.bin?v=8916df96').then(r => { if (!r.ok) throw 0; return r.arrayBuffer() });
 let paket = hamta(); paket.catch(() => {});
 form.addEventListener('submit', async e => {
   e.preventDefault(); if (!KOD) { svar.textContent = 'Skanna QR-koden för att öppna kortet.'; return } knapp.disabled = true; svar.textContent = 'Öppnar …'; form.classList.remove('nej');
