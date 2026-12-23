@@ -43,7 +43,7 @@ input:focus{border-color:#5c0c12}
 <script>
 // Kortet ligger krypterat i paket.bin (AES-256-GCM). Nyckeln kräver både koden efter # i QR-länken och namnet.
 const VARV = 600000, KOD = location.hash.slice(1), form = document.getElementById('las1'), ord = document.getElementById('ord'), knapp = document.getElementById('oppna'), svar = document.getElementById('svar');
-const hamta = () => fetch('paket.bin?v=fc2d31ba').then(r => { if (!r.ok) throw 0; return r.arrayBuffer() });
+const hamta = () => fetch('paket.bin?v=74181f9e').then(r => { if (!r.ok) throw 0; return r.arrayBuffer() });
 let paket = hamta(); paket.catch(() => {});
 form.addEventListener('submit', async e => {
   e.preventDefault(); if (!KOD) { svar.textContent = 'Skanna QR-koden för att öppna kortet.'; return } knapp.disabled = true; svar.textContent = 'Öppnar …'; form.classList.remove('nej');
