@@ -14,7 +14,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;color:#fff6ea}
 html{background:#4a050b}
-body{background:#4a050b url(siden.webp) 42% 40%/cover}
+body{background:#4a050b url(siden-600.webp) 42% 40%/cover}
 </style>
 <style id="rosettstil">
 /* --b = sidenbandets bredd på skärmen, --ly/--yk = knutens höjd före och efter uppknytningen. Rosetten hänger mitt på sidan. Ligger kvar efter kortets stil, så att måtten gäller tills bandet är borta. */
@@ -39,52 +39,72 @@ body{background:#4a050b url(siden.webp) 42% 40%/cover}
 </style>
 </head>
 <body>
-<div id="rosett" class="lockar" aria-hidden="true"><img src="rosett.webp?v=2be8ddaa" alt="" draggable="false"><canvas></canvas></div>
+<div id="rosett" class="lockar" aria-hidden="true"><img src="rosett.webp?v=c2346348" alt="" draggable="false"><canvas></canvas></div>
 <button id="knyt" aria-label="Knyt upp rosetten"></button>
 <p id="svar" role="status"></p>
 <script>
 const Rosett = (() => {
+  const AVKOD = window.AVKOD = {
+    ok: (async () => { try { return !!self.VideoDecoder && (await VideoDecoder.isConfigSupported({ codec: 'avc1.640033', codedWidth: 2816, codedHeight: 2464 })).supported } catch { return false } })(),
+    // bit(k) ger ruta k:s data; ruta(k) ger den avkodade bilden. Allt matas i ordning, och bilder ingen väntar på stängs direkt.
+    ny(info, bit) {
+      const N = info.rutor.length, T = 33333, vantar = new Map(), desc = Uint8Array.from(atob(info.desc), c => c.charCodeAt(0)); let d, nasta = 0, kedja, fel = 0;
+      const slapp = x => { for (const o of vantar.values()) o.nej(x); vantar.clear() }, stang = () => { try { d?.close() } catch {} d = null };
+      const fran = k => { stang(); slapp(); nasta = k; kedja = Promise.resolve();
+        const e = d = new VideoDecoder({ output: f => { const n = Math.round(f.timestamp / T), o = vantar.get(n); if (o && d === e) { vantar.delete(n); o.ok(f) } else f.close() }, error: x => { if (d !== e) return; d = null; if (++fel < 4) fran(0); else slapp(x) } });
+        e.configure({ codec: info.codec, description: desc, codedWidth: info.W, codedHeight: info.H, optimizeForLatency: true }) };
+      fran(0);
+      return { fran, stang() { stang(); slapp() }, ruta: k => { const p = new Promise((ok, nej) => vantar.set(k, { ok, nej })), e = d; if (!e) { slapp(); return p }
+        kedja = kedja.then(async () => { while (nasta <= k && d === e) { const n = nasta, data = await bit(n); if (d !== e) return; nasta++; e.decode(new EncodedVideoChunk({ type: info.nycklar.includes(n) ? 'key' : 'delta', timestamp: n * T, data })); if (nasta === N) e.flush().catch(() => {}) } }).catch(x => { if (d === e) slapp(x) }); return p } } },
+    // provar första rutan på riktigt, hela vägen till en WebGL-yta
+    async prova(info, forsta) { let v, f; try { v = AVKOD.ny({ ...info, rutor: [1], nycklar: [0] }, () => forsta); f = await Promise.race([v.ruta(0), new Promise((_, n) => setTimeout(n, 4000))]);
+      const g = document.createElement('canvas').getContext('webgl'); g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, f); const fb = g.createFramebuffer(), p = new Uint8Array(4); g.bindFramebuffer(g.FRAMEBUFFER, fb);
+      g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, g.getParameter(g.TEXTURE_BINDING_2D), 0); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, p); const bra = !g.getError() && p[3] === 255; g.getExtension('WEBGL_lose_context')?.loseContext(); return bra } catch { return false } finally { f?.close(); v?.stang() } } };
+
   const el = document.getElementById('rosett'), img = el.querySelector('img'), c = el.querySelector('canvas'), MS = 1000 / 30, SLUT = 14; // så många rutor före slutet, när bandet är på väg ut, ropar serien framme()
   const mat = () => { const m = document.createElement('i'); m.style.cssText = 'position:fixed;visibility:hidden;width:var(--b);height:var(--ly);top:var(--yk)'; document.documentElement.append(m); const r = m.getBoundingClientRect(); m.remove(); return [r.width || 60, r.height, r.top] };
   const val = innerWidth / mat()[0] > 5.2 ? 'bred' : 'smal', R = { smal: [-2.8, 2.8, -4.8, 2.9], bred: [-8.8, 8.8, -4.8, 2.9] }[val];
   // Serien strömmas: varje ruta blir klar så fort den kommit, och bandet börjar röra sig när resten hinner fram under tiden
   const vantor = [], ruta = k => { if (!vantor[k]) { const o = {}; o.p = new Promise((r, n) => { o.ok = r; o.nej = n }); o.p.catch(() => {}); vantor[k] = o } return vantor[k] };
   let antal = 0, redoOk; const redo = new Promise(r => redoOk = r);
-  const data = (async () => {
-    const r = await fetch(`rosett-${val}.bin?v=2be8ddaa`); if (!r.ok) throw 0; const q = r.body.getReader(), t0 = performance.now(); let d = new Uint8Array(0), f = 0, slut = null, k = 0;
+  let info = null, video = null;
+  const strom = async film => {
+    const r = await fetch(`rosett-${val}.${film ? 'film' : 'bin'}?v=c2346348`); if (!r.ok) throw 0; const q = r.body.getReader(), t0 = performance.now(); let d = new Uint8Array(0), f = 0, slut = null, k = 0;
     for (;;) { const { done, value } = await q.read(); if (done) break;
       if (slut) { d.set(value, f); f += value.length } else { const e = new Uint8Array(f + value.length); e.set(d); e.set(value, f); d = e; f = e.length;
-        if (f >= 4) { const v = new DataView(d.buffer), n = v.getUint32(0); if (f >= 4 + n * 4) { slut = [4 + n * 4]; for (let i = 0; i < n; i++) slut.push(slut[i] + v.getUint32(4 + i * 4)); const e = new Uint8Array(slut[n]); e.set(d); d = e; antal = n } } }
-      if (!slut) continue; while (k < antal && f >= slut[k + 1]) { ruta(k).ok(new Blob([d.subarray(slut[k], slut[k + 1])], { type: 'image/webp' })); k++ }
+        if (f >= 4) { const v = new DataView(d.buffer), l = v.getUint32(0), start = film ? 4 + l : 4 + l * 4; if (f >= start) { if (film) info = JSON.parse(new TextDecoder().decode(d.subarray(4, start))); const n = film ? info.rutor.length : l; slut = [start]; for (let i = 0; i < n; i++) slut.push(slut[i] + (film ? info.rutor[i] : v.getUint32(4 + i * 4))); const e = new Uint8Array(slut[n]); e.set(d.subarray(0, slut[n])); d = e; antal = n } } }
+      if (!slut) continue; if (film && !k && f >= slut[1] && !await AVKOD.prova(info, d.slice(slut[0], slut[1]))) { q.cancel().catch(() => {}); info = null; antal = 0; return false }
+      while (k < antal && f >= slut[k + 1]) { ruta(k).ok(new Blob([d.subarray(slut[k], slut[k + 1])], { type: 'image/webp' })); k++ }
       if (k > 12 && (slut[antal] - f) / (f / (performance.now() - t0)) < (antal - 20) * MS * .7) redoOk() }
-    if (k < antal || !k) throw 0; redoOk();
-  })();
+    if (k < antal || !k) throw 0; redoOk(); return true;
+  };
+  const data = (async () => { if (!(await AVKOD.ok && await strom(true))) await strom(false) })();
   const avkoda = q => self.createImageBitmap ? createImageBitmap(q) : new Promise((ok, nej) => { const i = new Image(), u = URL.createObjectURL(q); i.onload = () => { URL.revokeObjectURL(u); ok(i) }; i.onerror = nej; i.src = u });
   function malare() {
     const g = c.getContext('webgl', { alpha: true, antialias: false, depth: false }); if (!g) return null;
     const p = g.createProgram(), sk = (t, k) => { const s = g.createShader(t); g.shaderSource(s, k); g.compileShader(s); g.attachShader(p, s) };
     sk(g.VERTEX_SHADER, 'attribute vec2 a;uniform vec4 r;varying vec2 t;void main(){t=a;gl_Position=vec4(mix(r.x,r.z,a.x),mix(r.y,r.w,a.y),0.,1.);}');
-    sk(g.FRAGMENT_SHADER, 'precision highp float;varying vec2 t;uniform sampler2D s;uniform float e;void main(){float y=clamp(t.y,e,1.-e)*.5;float a=texture2D(s,vec2(t.x,y+.5)).g;a=clamp((a-.012)/.976,0.,1.);gl_FragColor=vec4(min(texture2D(s,vec2(t.x,y)).rgb,vec3(a)),a)*(1.-smoothstep(.9,.995,t.y));}');
+    sk(g.FRAGMENT_SHADER, 'precision highp float;varying vec2 t;uniform sampler2D s;uniform vec2 e,d;void main(){vec2 u=clamp(t,e,1.-e)*d;float a=texture2D(s,u+1.-d).g;a=clamp((a-.012)/.976,0.,1.);gl_FragColor=vec4(min(texture2D(s,u).rgb,vec3(a)),a)*(1.-smoothstep(.9,.995,t.y));}');
     g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return null; g.useProgram(p);
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), g.STATIC_DRAW); const la = g.getAttribLocation(p, 'a'); g.enableVertexAttribArray(la); g.vertexAttribPointer(la, 2, g.FLOAT, false, 0, 0);
-    const lr = g.getUniformLocation(p, 'r'), e = g.getUniformLocation(p, 'e');
+    const lr = g.getUniformLocation(p, 'r'), e = g.getUniformLocation(p, 'e'), sida = !!info?.sida; g.uniform2f(g.getUniformLocation(p, 'd'), sida ? .5 : 1, sida ? 1 : .5);
     let b, y0, yk, W, H, ruta = 0;
     // bandet börjar mitt på låssidan och glider under uppknytningen till sin plats över kortets knapp
     const plats = () => { const q = Math.min(1, Math.max(0, (ruta - 6) / 80)), k = q * q * (3 - 2 * q), Y = y0 + (yk - y0) * k;
       const x = v => (W / 2 + v * b) / W * 2 - 1, y = v => 1 - (Y - v * b) / H * 2; g.uniform4f(lr, x(R[0]), y(R[3]), x(R[1]), y(R[2])) };
-    const matt = () => { [b, y0, yk] = mat(); W = innerWidth; H = innerHeight; const d = Math.min(2, devicePixelRatio || 1); c.width = W * d; c.height = H * d; g.viewport(0, 0, c.width, c.height); plats();
+    const matt = () => { [b, y0, yk] = mat(); W = innerWidth; H = innerHeight; const d = Math.min(3, devicePixelRatio || 1); c.width = W * d; c.height = H * d; g.viewport(0, 0, c.width, c.height); plats();
       el.style.maskImage = el.style.webkitMaskImage = W / b > 17.2 ? `linear-gradient(90deg,#0000 calc(50% - ${b * 8.7}px),#000 calc(50% - ${b * 7.2}px),#000 calc(50% + ${b * 7.2}px),#0000 calc(50% + ${b * 8.7}px))` : '' };
     matt();
     g.bindTexture(g.TEXTURE_2D, g.createTexture()); for (const [k, v] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, k, v);
     const dra = () => g.drawArrays(g.TRIANGLE_STRIP, 0, 4); let ritat = false;
     const om = () => { if (el.isConnected && ritat) { matt(); dra() } }; addEventListener('resize', om);
-    return { rita(m, j) { ruta = j; plats(); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, m); g.uniform1f(e, 1.5 / m.height); dra(); ritat = true }, slang() { removeEventListener('resize', om); g.getExtension('WEBGL_lose_context')?.loseContext() } };
+    return { rita(m, j) { ruta = j; plats(); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, m); const mw = m.displayWidth || m.width, mh = m.displayHeight || m.height; g.uniform2f(e, (sida ? 4 : 2) / mw, (sida ? 2 : 4) / mh); dra(); ritat = true }, slang() { removeEventListener('resize', om); g.getExtension('WEBGL_lose_context')?.loseContext() } };
   }
   const vanta = ms => new Promise(r => setTimeout(r, ms));
   const tona = async till => { el.style.transition = 'opacity .8s'; el.style.opacity = till; await vanta(800) };
-  let mal, buf, spela = null, i = -1; const stada = () => { mal?.slang(); mal = null; el.remove() };
+  let mal, buf, spela = null, i = -1; const stada = () => { video?.stang(); mal?.slang(); mal = null; el.remove() };
   // spelar serien fram till slutruta; ropar framme() när öglorna lösts upp, så att knappen kan tona fram under bandet
-  const hamta = k => { if (k < antal && !buf.has(k)) { const o = {}; buf.set(k, o); o.p = ruta(k).p.then(avkoda).then(m => { o.m = m }); o.p.catch(() => {}) } };
+  const hamta = k => { if (k < antal && !buf.has(k)) { const o = {}; buf.set(k, o); o.p = (info ? (video ||= AVKOD.ny(info, async n => new Uint8Array(await (await ruta(n).p).arrayBuffer()))).ruta(k) : ruta(k).p.then(avkoda)).then(m => { o.m = m }); o.p.catch(() => {}) } };
   let slutruta = 0;
   const kor = framme => spela = new Promise((ok, fel) => { let t0 = 0, senast = performance.now(), livs = senast, klar = false; const i0 = i;
     // vakt: om webbläsaren slutar rita (utan att sidan är dold) går kortet vidare ändå
@@ -93,7 +113,7 @@ const Rosett = (() => {
       if (vill > i) { let j = Math.min(vill, i + 2); while (j > i && !buf.get(j)?.m) j--; // sen avkodning: vänta in rutan i stället för att hoppa
         if (j > i) { mal.rita(buf.get(j).m, j); if (i < 0) img.style.visibility = 'hidden'; for (const [k, o] of buf) if (k <= j) { o.p.then(() => o.m.close?.()).catch(() => {}); buf.delete(k) } i = j; senast = n }
         else if (n - senast > 3000) return nej();
-        if (vill > i) t0 = n - (i - i0 - 1) * MS; for (let k = i + 1; k <= i + 6; k++) hamta(k) }
+        if (vill > i) t0 = n - (i - i0 - 1) * MS; for (let k = i + 1; k <= i + 8; k++) hamta(k) }
       if (i >= slutruta - SLUT) framme?.();
       if (i >= slutruta) return slut(); requestAnimationFrame(steg) } catch (e) { nej(e) } }; requestAnimationFrame(steg) });
   async function knytUpp(framme) {
@@ -115,7 +135,7 @@ const Rosett = (() => {
 
 // Kortet ligger krypterat i paket.bin (AES-256-GCM). Nyckeln är koden efter # i QR-länken.
 const VARV = 600000, KOD = location.hash.slice(1), knyt = document.getElementById('knyt'), svar = document.getElementById('svar'), sov = ms => new Promise(r => setTimeout(r, ms));
-const hamta = (n = '', forsok = n ? 0 : 3) => fetch(`paket${n}.bin?v=2be8ddaa`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).catch(async e => { if (!forsok) throw e; await new Promise(r => setTimeout(r, 400)); return hamta(n, forsok - 1) });
+const hamta = (n = '', forsok = n ? 0 : 3) => fetch(`paket${n}.bin?v=c2346348`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).catch(async e => { if (!forsok) throw e; await new Promise(r => setTimeout(r, 400)); return hamta(n, forsok - 1) });
 // Resten hämtas ett paket i taget medan man läser och skriver. Tappas nätet försöker den igen.
 const ANTAL = 8, delar = Array.from({ length: ANTAL + 1 }, () => { const o = {}; o.p = new Promise(r => o.ok = r); return o });
 (async () => { await Rosett.klar; for (let n = 2; n <= ANTAL; n++) for (let v = 500; ; v = Math.min(8000, v * 2)) try { delar[n].ok(await hamta(n)); break } catch { await new Promise(r => setTimeout(r, v)) } })();
@@ -133,7 +153,7 @@ const kortet = KOD ? (async () => {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(KOD + ':'), 'PBKDF2', false, ['deriveKey']);
   const n = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b.slice(0, 16), iterations: VARV }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   const [text, info] = packaUpp(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(16, 28) }, n, b.subarray(28)))), oppnade = {};
-  const del = i => oppnade[i] ||= delar[i].p.then(async d => { const q = new Uint8Array(d); delar[i].p = null; return packaUpp(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: q.slice(0, 12) }, n, q.subarray(12))))[0] });
+  const del = i => oppnade[i] ||= (delar[i] ||= { p: hamta(i, 3) }).p.then(async d => { const q = new Uint8Array(d); delar[i].p = null; return packaUpp(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: q.slice(0, 12) }, n, q.subarray(12))))[0] });
   window.HAMTA = async s => (await del(info.plats[s]))[s]; window.ROSETT = new Promise(() => {}); // bilderna läses in med små pauser, så att rosetten går mjukt
   const sida = new DOMParser().parseFromString(text['index.html'], 'text/html'), stil = document.createElement('style'); stil.textContent = sida.querySelector('style').textContent;
   const skript = [...sida.querySelectorAll('script')].map(s => s.getAttribute('src') ? text[s.getAttribute('src')] : s.textContent); sida.querySelectorAll('script').forEach(s => s.remove());
