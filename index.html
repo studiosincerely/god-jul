@@ -41,7 +41,7 @@ input::selection{background:#fff6ea40}
 </style>
 </head>
 <body>
-<div id="rosett" aria-hidden="true"><img src="rosett.webp?v=2a355e3c" alt="" draggable="false"><canvas></canvas></div>
+<div id="rosett" aria-hidden="true"><img src="rosett.webp?v=ce2b26cb" alt="" draggable="false"><canvas></canvas></div>
 <form id="las1" autocomplete="off">
   <label for="ord">Din dotters namn?</label><input id="ord" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" required>
   <button id="oppna"><span>Öppna</span></button>
@@ -58,7 +58,7 @@ const Rosett = (() => {
   const vantor = [], ruta = k => { if (!vantor[k]) { const o = {}; o.p = new Promise((r, n) => { o.ok = r; o.nej = n }); o.p.catch(() => {}); vantor[k] = o } return vantor[k] };
   let antal = 0, redoOk; const redo = new Promise(r => redoOk = r);
   const data = (async () => {
-    const r = await fetch(`rosett-${val}.bin?v=2a355e3c`); if (!r.ok) throw 0; const q = r.body.getReader(), t0 = performance.now(); let d = new Uint8Array(0), f = 0, slut = null, k = 0;
+    const r = await fetch(`rosett-${val}.bin?v=ce2b26cb`); if (!r.ok) throw 0; const q = r.body.getReader(), t0 = performance.now(); let d = new Uint8Array(0), f = 0, slut = null, k = 0;
     for (;;) { const { done, value } = await q.read(); if (done) break;
       if (slut) { d.set(value, f); f += value.length } else { const e = new Uint8Array(f + value.length); e.set(d); e.set(value, f); d = e; f = e.length;
         if (f >= 4) { const v = new DataView(d.buffer), n = v.getUint32(0); if (f >= 4 + n * 4) { slut = [4 + n * 4]; for (let i = 0; i < n; i++) slut.push(slut[i] + v.getUint32(4 + i * 4)); const e = new Uint8Array(slut[n]); e.set(d); d = e; antal = n } } }
@@ -122,7 +122,7 @@ const Rosett = (() => {
 })();
 // Kortet ligger krypterat i paket.bin (AES-256-GCM). Nyckeln kräver både koden efter # i QR-länken och namnet.
 const VARV = 600000, KOD = location.hash.slice(1), form = document.getElementById('las1'), ord = document.getElementById('ord'), knapp = document.getElementById('oppna'), svar = document.getElementById('svar');
-const hamta = (n = '') => fetch(`paket${n}.bin?v=2a355e3c`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() });
+const hamta = (n = '', forsok = n ? 0 : 3) => fetch(`paket${n}.bin?v=ce2b26cb`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).catch(async e => { if (!forsok) throw e; await new Promise(r => setTimeout(r, 400)); return hamta(n, forsok - 1) });
 // Resten hämtas ett paket i taget medan man läser och skriver. Tappas nätet försöker den igen.
 const ANTAL = 8, delar = Array.from({ length: ANTAL + 1 }, () => { const o = {}; o.p = new Promise(r => o.ok = r); return o });
 (async () => { await Rosett.klar; for (let n = 2; n <= ANTAL; n++) for (let v = 500; ; v = Math.min(8000, v * 2)) try { delar[n].ok(await hamta(n)); break } catch { await new Promise(r => setTimeout(r, v)) } })();
