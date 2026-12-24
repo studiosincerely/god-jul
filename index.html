@@ -9,47 +9,40 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&family=Hanken+Grotesk:wght@400&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<style id="lasstil">
+<style>
 :root{color-scheme:only light}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;color:#fff6ea}
 html{background:#4a050b}
 body{background:#4a050b url(siden.webp) 42% 40%/cover}
-/* --b = sidenbandets bredd på skärmen. Allt annat mäts från den. */
-/* --yk = rosettens höjd i kortet (samma som --y i hemsida/index.html), --ly = här på låssidan, närmare mitten (eget namn, för kortets stil tar över mitt i uppknytningen). --h = skärmens höjd */
-:root{--h:100vh;--b:min(20vw,11.5vh);--yk:28vh;--ly:min(calc(var(--h)*.35),calc(var(--h) - 172px - var(--b)*3.4))}
-@supports(height:1svh){:root{--h:100svh;--b:min(20vw,11.5svh);--yk:28svh}}
-@media(min-aspect-ratio:7/10){:root{--b:min(max(11vh,7vw),13vh);--yk:26vh}}
-@media(max-height:500px){:root{--b:9.5vh;--yk:20vh}}
+</style>
+<style id="rosettstil">
+/* --b = sidenbandets bredd på skärmen, --ly/--yk = knutens höjd före och efter uppknytningen. Rosetten hänger mitt på sidan. Ligger kvar efter kortets stil, så att måtten gäller tills bandet är borta. */
+:root{--h:100vh;--b:min(20vw,11.5vh);--ly:calc(var(--h)*.49 - var(--b)*.62);--yk:var(--ly)}
+@supports(height:1svh){:root{--h:100svh;--b:min(20vw,11.5svh)}}
+@media(min-aspect-ratio:7/10){:root{--b:min(max(11vh,7vw),13vh)}}
 #rosett{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}
 #rosett img{position:absolute;max-width:none;width:calc(var(--b)*8.8);height:auto;left:calc(50% - var(--b)*4.4);top:calc(var(--ly) - var(--b)*2.9)}
 #rosett canvas{position:absolute;inset:0;width:100%;height:100%}
-#las1{position:fixed;left:50%;top:calc(var(--h)*.7 + (var(--ly) + var(--b)*3.27)*.3 - 112px);width:min(300px,78vw);margin:0;transform:translateX(-50%);text-align:center;transition:opacity .45s}
-#las1.bort{opacity:0;pointer-events:none}
-label,#oppna,#svar{font:400 14px/20px "Hanken Grotesk",-apple-system,"Helvetica Neue",Arial,sans-serif;letter-spacing:.01em}
-label{display:block}
-input{display:block;width:100%;height:50px;margin:2px 0 0;padding:0;border:0;border-bottom:1px solid #fff6ea8c;border-radius:0;background:none;outline:none;color:#fff6ea;caret-color:#fff6ea;text-align:center;font:italic 500 34px/1.1 "Cormorant Garamond",Baskerville,Georgia,serif;-webkit-appearance:none;transition:border-color .3s}
-input:focus{border-color:#fff6ea}
-input::selection{background:#fff6ea40}
-#oppna{min-height:44px;margin-top:4px;padding:0 18px;border:0;background:none;color:#fff6ea;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#oppna:focus-visible{outline:1px solid #fff6ea}
-#oppna:disabled{opacity:.6;cursor:default}
-#svar{margin:0;min-height:20px}
+#rosett.lockar{transform-origin:50% var(--ly);animation:lockar 4.5s 2.5s ease-in-out infinite}
+#rosett.vantar{animation:vantar 1.6s ease-in-out infinite}
+@keyframes lockar{0%,24%,to{scale:1}8%{scale:1.03}15%{scale:.993}}
+@keyframes vantar{50%{filter:brightness(.8)}}
+#knyt{position:fixed;inset:0;z-index:6;width:100%;height:100%;margin:0;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#knyt:focus{outline:none}
+#knyt:focus-visible{outline:2px solid #fff6ea;outline-offset:-8px}
+#svar{position:fixed;z-index:6;left:50%;bottom:max(7vh,env(safe-area-inset-bottom));width:min(300px,78vw);margin:0;transform:translateX(-50%);text-align:center;pointer-events:none;color:#fff6ea;font:400 14px/20px "Hanken Grotesk",-apple-system,"Helvetica Neue",Arial,sans-serif}
 .nej{animation:nej .5s cubic-bezier(.3,.6,.3,1)}
 @keyframes nej{20%{translate:-6px}45%{translate:5px}70%{translate:-3px}}
-@media(prefers-reduced-motion:reduce){.nej{animation:none}}
+#hang{display:none}
+@media(prefers-reduced-motion:reduce){.nej,#rosett.lockar{animation:none}}
 </style>
 </head>
 <body>
-<div id="rosett" aria-hidden="true"><img src="rosett.webp?v=ce2b26cb" alt="" draggable="false"><canvas></canvas></div>
-<form id="las1" autocomplete="off">
-  <label for="ord">Din dotters namn?</label><input id="ord" type="text" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="go" required>
-  <button id="oppna"><span>Öppna</span></button>
-  <p id="svar" role="status"></p>
-</form>
+<div id="rosett" class="lockar" aria-hidden="true"><img src="rosett.webp?v=33e55ea0" alt="" draggable="false"><canvas></canvas></div>
+<button id="knyt" aria-label="Knyt upp rosetten"></button>
+<p id="svar" role="status"></p>
 <script>
-// ─── Rosetten: stillbild plus en bildserie som spelas när namnet är rätt (görs i verktyg/rosett) ───
-// Varje ruta i serien är färg ovanför täckning; WebGL sätter ihop dem till ett genomskinligt band.
 const Rosett = (() => {
   const el = document.getElementById('rosett'), img = el.querySelector('img'), c = el.querySelector('canvas'), MS = 1000 / 30, FRAM = 95, VILA = 145; // ruta då knappen tonar fram, och ruta då bandet ligger stilla över den
   const mat = () => { const m = document.createElement('i'); m.style.cssText = 'position:fixed;visibility:hidden;width:var(--b);height:var(--ly);top:var(--yk)'; document.documentElement.append(m); const r = m.getBoundingClientRect(); m.remove(); return [r.width || 60, r.height, r.top] };
@@ -58,7 +51,7 @@ const Rosett = (() => {
   const vantor = [], ruta = k => { if (!vantor[k]) { const o = {}; o.p = new Promise((r, n) => { o.ok = r; o.nej = n }); o.p.catch(() => {}); vantor[k] = o } return vantor[k] };
   let antal = 0, redoOk; const redo = new Promise(r => redoOk = r);
   const data = (async () => {
-    const r = await fetch(`rosett-${val}.bin?v=ce2b26cb`); if (!r.ok) throw 0; const q = r.body.getReader(), t0 = performance.now(); let d = new Uint8Array(0), f = 0, slut = null, k = 0;
+    const r = await fetch(`rosett-${val}.bin?v=33e55ea0`); if (!r.ok) throw 0; const q = r.body.getReader(), t0 = performance.now(); let d = new Uint8Array(0), f = 0, slut = null, k = 0;
     for (;;) { const { done, value } = await q.read(); if (done) break;
       if (slut) { d.set(value, f); f += value.length } else { const e = new Uint8Array(f + value.length); e.set(d); e.set(value, f); d = e; f = e.length;
         if (f >= 4) { const v = new DataView(d.buffer), n = v.getUint32(0); if (f >= 4 + n * 4) { slut = [4 + n * 4]; for (let i = 0; i < n; i++) slut.push(slut[i] + v.getUint32(4 + i * 4)); const e = new Uint8Array(slut[n]); e.set(d); d = e; antal = n } } }
@@ -120,36 +113,49 @@ const Rosett = (() => {
   }
   return { klar: data.catch(() => {}), knytUpp, bort, nej() { el.classList.remove('nej'); void el.offsetWidth; el.classList.add('nej') }, el };
 })();
-// Kortet ligger krypterat i paket.bin (AES-256-GCM). Nyckeln kräver både koden efter # i QR-länken och namnet.
-const VARV = 600000, KOD = location.hash.slice(1), form = document.getElementById('las1'), ord = document.getElementById('ord'), knapp = document.getElementById('oppna'), svar = document.getElementById('svar');
-const hamta = (n = '', forsok = n ? 0 : 3) => fetch(`paket${n}.bin?v=ce2b26cb`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).catch(async e => { if (!forsok) throw e; await new Promise(r => setTimeout(r, 400)); return hamta(n, forsok - 1) });
+
+// Kortet ligger krypterat i paket.bin (AES-256-GCM). Nyckeln är koden efter # i QR-länken.
+const VARV = 600000, KOD = location.hash.slice(1), knyt = document.getElementById('knyt'), svar = document.getElementById('svar'), sov = ms => new Promise(r => setTimeout(r, ms));
+const hamta = (n = '', forsok = n ? 0 : 3) => fetch(`paket${n}.bin?v=33e55ea0`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).catch(async e => { if (!forsok) throw e; await new Promise(r => setTimeout(r, 400)); return hamta(n, forsok - 1) });
 // Resten hämtas ett paket i taget medan man läser och skriver. Tappas nätet försöker den igen.
 const ANTAL = 8, delar = Array.from({ length: ANTAL + 1 }, () => { const o = {}; o.p = new Promise(r => o.ok = r); return o });
 (async () => { await Rosett.klar; for (let n = 2; n <= ANTAL; n++) for (let v = 500; ; v = Math.min(8000, v * 2)) try { delar[n].ok(await hamta(n)); break } catch { await new Promise(r => setTimeout(r, v)) } })();
 const packaUpp = klar => { const l = new DataView(klar.buffer).getUint32(0), info = JSON.parse(new TextDecoder().decode(klar.subarray(4, 4 + l))), ut = {}; for (const f of info.filer) { const d = klar.subarray(4 + l + f.fran, 4 + l + f.fran + f.langd); ut[f.namn] = f.text ? new TextDecoder().decode(d) : URL.createObjectURL(new Blob([d], { type: f.typ })) } return [ut, info] };
-let paket = hamta(); paket.catch(() => {});
-form.addEventListener('submit', async e => {
-  e.preventDefault(); if (!KOD) { svar.textContent = 'Skanna QR-koden för att öppna kortet.'; return } knapp.disabled = true; svar.textContent = 'Öppnar …'; form.classList.remove('nej');
-  let b; try { b = new Uint8Array(await paket) } catch { paket = hamta(); paket.catch(() => {}); svar.textContent = 'Kortet kunde inte hämtas. Kolla nätet och försök igen.'; knapp.disabled = false; return }
-  let klar, n;
-  try {
-    const rent = ord.value.normalize('NFC').trim().toLowerCase(), k = await crypto.subtle.importKey('raw', new TextEncoder().encode(KOD + ':' + rent), 'PBKDF2', false, ['deriveKey']);
-    n = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b.slice(0, 16), iterations: VARV }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-    klar = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(16, 28) }, n, b.subarray(28)));
-  } catch { svar.textContent = 'Det var inte rätt namn. Försök igen.'; form.classList.add('nej'); Rosett.nej(); knapp.disabled = false; ord.select(); return }
-  const [text, info] = packaUpp(klar), oppnade = {};
+
+document.documentElement.append(Rosett.el, knyt, svar); // utanför body, som byts mot kortets
+const trogen = async (f, sager) => { for (let v = 500; ; v = Math.min(8000, v * 2)) try { return await f() } catch { if (sager && v > 500) svar.textContent = 'Kolla nätet, kortet kan inte hämtas just nu.'; await sov(v) } };
+
+// Kortet låses upp och görs i ordning bakom rosetten redan innan man trycker.
+// Ljudet måste väckas av själva trycket, annars tystar telefonen det. Därför finns ljudspelarna redan från början och flyttas in i kortet.
+const LJUD = { vals: new Audio(), natt: new Audio() }, TYST = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+let musik = Promise.resolve();
+const kortet = KOD ? (async () => {
+  const b = new Uint8Array(await trogen(hamta, true)); svar.textContent = '';
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(KOD + ':'), 'PBKDF2', false, ['deriveKey']);
+  const n = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b.slice(0, 16), iterations: VARV }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  const [text, info] = packaUpp(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(16, 28) }, n, b.subarray(28)))), oppnade = {};
   const del = i => oppnade[i] ||= delar[i].p.then(async d => { const q = new Uint8Array(d); delar[i].p = null; return packaUpp(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: q.slice(0, 12) }, n, q.subarray(12))))[0] });
-  window.HAMTA = async s => (await del(info.plats[s]))[s]; ord.blur(); svar.textContent = ''; form.classList.add('bort');
-  const sida = new DOMParser().parseFromString(text['index.html'], 'text/html'), stil = document.createElement('style');
-  stil.textContent = sida.querySelector('style').textContent; for (const el of sida.querySelectorAll('audio')) { el.dataset.fil = el.getAttribute('src'); el.removeAttribute('src') }
+  window.HAMTA = async s => (await del(info.plats[s]))[s]; window.ROSETT = new Promise(() => {}); // bilderna läses in med små pauser, så att rosetten går mjukt
+  const sida = new DOMParser().parseFromString(text['index.html'], 'text/html'), stil = document.createElement('style'); stil.textContent = sida.querySelector('style').textContent;
   const skript = [...sida.querySelectorAll('script')].map(s => s.getAttribute('src') ? text[s.getAttribute('src')] : s.textContent); sida.querySelectorAll('script').forEach(s => s.remove());
-  if (matchMedia('(pointer:coarse)').matches) await new Promise(r => setTimeout(r, 300)); scrollTo(0, 0); // tangentbordet hinner fällas ner
-  const spel = document.createElement('style'); // kortets knapp väntar tills öglorna lösts upp
-  spel.textContent = '#hang{opacity:0;transition:opacity .9s}#hang.fram{opacity:1}#hang:not(.fram){pointer-events:none}'; window.ROSETTBORT = Rosett.bort;
-  let slappt; window.ROSETT = new Promise(r => slappt = r); document.documentElement.append(form, Rosett.el); const lasstil = document.getElementById('lasstil');
-  let musik; const upp = Rosett.knytUpp(() => Promise.race([musik, new Promise(r => setTimeout(r, 6000))]).then(() => document.getElementById('hang').classList.add('fram'))); // ljudet måste finnas när man trycker, annars tystar telefonen det
-  lasstil.after(stil, spel); document.body.innerHTML = sida.body.innerHTML; [musik] = [...document.querySelectorAll('audio')].map(async a => { a.src = await HAMTA(a.dataset.fil) }); upp.then(() => { form.remove(); lasstil.textContent = '#rosett{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}#rosett img{position:absolute;visibility:hidden}#rosett canvas{position:absolute;inset:0;width:100%;height:100%}'; slappt(); setTimeout(() => spel.remove(), 1500) });
+  document.getElementById('rosettstil').before(stil); document.body.innerHTML = sida.body.innerHTML;
+  for (const el of document.querySelectorAll('audio')) { const a = LJUD[el.id], s = el.getAttribute('src'), p = HAMTA(s).then(u => { a.src = u }); a.id = el.id; a.loop = el.loop; a.preload = 'auto'; el.replaceWith(a); if (el.id === 'vals') musik = p }
   for (const s of skript) { const el = document.createElement('script'); el.textContent = s; document.body.append(el) }
+})() : Promise.reject(); kortet.catch(() => {});
+
+let igang = false;
+knyt.addEventListener('click', async () => {
+  if (igang) return; igang = true; const el = Rosett.el;
+  for (const a of Object.values(LJUD)) { if (!a.src) a.src = TYST; a.muted = true; a.play().then(() => a.pause()).catch(() => {}).then(() => { a.muted = false }) }
+  try { window.LJUDCTX ||= new (window.AudioContext || window.webkitAudioContext)(); LJUDCTX.resume?.() } catch {}
+  const s = getComputedStyle(el).scale; el.classList.remove('lockar'); el.animate([{ scale: s === 'none' ? 1 : s }, { scale: 1 }], 160);
+  const sen = setTimeout(() => el.classList.add('vantar'), 500);
+  try { await kortet } catch { clearTimeout(sen); el.classList.remove('vantar'); svar.textContent = 'Skanna QR-koden för att öppna kortet.'; Rosett.nej(); igang = false; return }
+  clearTimeout(sen); el.classList.remove('vantar'); svar.textContent = ''; knyt.remove();
+  await Rosett.knytUpp(() => {});
+  // är nätet långsamt ligger bandet kvar tills bilderna och musiken har kommit
+  const v2 = setTimeout(() => el.classList.add('vantar'), 700); await Promise.all([__kort.klar, Promise.race([musik, sov(6000)])]); clearTimeout(v2); el.classList.remove('vantar');
+  Rosett.bort().then(() => { document.getElementById('rosettstil').textContent = '#hang{display:none}'; svar.remove() }); await sov(550); __kort.starta();
 });
 </script>
 </body>
