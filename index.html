@@ -39,24 +39,24 @@ body{background:#4a050b url(siden.webp) 42% 40%/cover}
 </style>
 </head>
 <body>
-<div id="rosett" class="lockar" aria-hidden="true"><img src="rosett.webp?v=33e55ea0" alt="" draggable="false"><canvas></canvas></div>
+<div id="rosett" class="lockar" aria-hidden="true"><img src="rosett.webp?v=2be8ddaa" alt="" draggable="false"><canvas></canvas></div>
 <button id="knyt" aria-label="Knyt upp rosetten"></button>
 <p id="svar" role="status"></p>
 <script>
 const Rosett = (() => {
-  const el = document.getElementById('rosett'), img = el.querySelector('img'), c = el.querySelector('canvas'), MS = 1000 / 30, FRAM = 95, VILA = 145; // ruta då knappen tonar fram, och ruta då bandet ligger stilla över den
+  const el = document.getElementById('rosett'), img = el.querySelector('img'), c = el.querySelector('canvas'), MS = 1000 / 30, SLUT = 14; // så många rutor före slutet, när bandet är på väg ut, ropar serien framme()
   const mat = () => { const m = document.createElement('i'); m.style.cssText = 'position:fixed;visibility:hidden;width:var(--b);height:var(--ly);top:var(--yk)'; document.documentElement.append(m); const r = m.getBoundingClientRect(); m.remove(); return [r.width || 60, r.height, r.top] };
-  const val = innerWidth / mat()[0] > 5.2 ? 'bred' : 'smal', R = { smal: [-2.8, 2.8, -8.6, 2.9], bred: [-8.8, 8.8, -7.6, 2.9] }[val];
+  const val = innerWidth / mat()[0] > 5.2 ? 'bred' : 'smal', R = { smal: [-2.8, 2.8, -4.8, 2.9], bred: [-8.8, 8.8, -4.8, 2.9] }[val];
   // Serien strömmas: varje ruta blir klar så fort den kommit, och bandet börjar röra sig när resten hinner fram under tiden
   const vantor = [], ruta = k => { if (!vantor[k]) { const o = {}; o.p = new Promise((r, n) => { o.ok = r; o.nej = n }); o.p.catch(() => {}); vantor[k] = o } return vantor[k] };
   let antal = 0, redoOk; const redo = new Promise(r => redoOk = r);
   const data = (async () => {
-    const r = await fetch(`rosett-${val}.bin?v=33e55ea0`); if (!r.ok) throw 0; const q = r.body.getReader(), t0 = performance.now(); let d = new Uint8Array(0), f = 0, slut = null, k = 0;
+    const r = await fetch(`rosett-${val}.bin?v=2be8ddaa`); if (!r.ok) throw 0; const q = r.body.getReader(), t0 = performance.now(); let d = new Uint8Array(0), f = 0, slut = null, k = 0;
     for (;;) { const { done, value } = await q.read(); if (done) break;
       if (slut) { d.set(value, f); f += value.length } else { const e = new Uint8Array(f + value.length); e.set(d); e.set(value, f); d = e; f = e.length;
         if (f >= 4) { const v = new DataView(d.buffer), n = v.getUint32(0); if (f >= 4 + n * 4) { slut = [4 + n * 4]; for (let i = 0; i < n; i++) slut.push(slut[i] + v.getUint32(4 + i * 4)); const e = new Uint8Array(slut[n]); e.set(d); d = e; antal = n } } }
       if (!slut) continue; while (k < antal && f >= slut[k + 1]) { ruta(k).ok(new Blob([d.subarray(slut[k], slut[k + 1])], { type: 'image/webp' })); k++ }
-      if (k > 12 && (slut[antal] - f) / (f / (performance.now() - t0)) < (VILA - 20) * MS * .7) redoOk() }
+      if (k > 12 && (slut[antal] - f) / (f / (performance.now() - t0)) < (antal - 20) * MS * .7) redoOk() }
     if (k < antal || !k) throw 0; redoOk();
   })();
   const avkoda = q => self.createImageBitmap ? createImageBitmap(q) : new Promise((ok, nej) => { const i = new Image(), u = URL.createObjectURL(q); i.onload = () => { URL.revokeObjectURL(u); ok(i) }; i.onerror = nej; i.src = u });
@@ -70,7 +70,7 @@ const Rosett = (() => {
     const lr = g.getUniformLocation(p, 'r'), e = g.getUniformLocation(p, 'e');
     let b, y0, yk, W, H, ruta = 0;
     // bandet börjar mitt på låssidan och glider under uppknytningen till sin plats över kortets knapp
-    const plats = () => { const q = Math.min(1, Math.max(0, (ruta - 6) / (FRAM - 6))), k = q * q * (3 - 2 * q), Y = y0 + (yk - y0) * k;
+    const plats = () => { const q = Math.min(1, Math.max(0, (ruta - 6) / 80)), k = q * q * (3 - 2 * q), Y = y0 + (yk - y0) * k;
       const x = v => (W / 2 + v * b) / W * 2 - 1, y = v => 1 - (Y - v * b) / H * 2; g.uniform4f(lr, x(R[0]), y(R[3]), x(R[1]), y(R[2])) };
     const matt = () => { [b, y0, yk] = mat(); W = innerWidth; H = innerHeight; const d = Math.min(2, devicePixelRatio || 1); c.width = W * d; c.height = H * d; g.viewport(0, 0, c.width, c.height); plats();
       el.style.maskImage = el.style.webkitMaskImage = W / b > 17.2 ? `linear-gradient(90deg,#0000 calc(50% - ${b * 8.7}px),#000 calc(50% - ${b * 7.2}px),#000 calc(50% + ${b * 7.2}px),#0000 calc(50% + ${b * 8.7}px))` : '' };
@@ -85,7 +85,7 @@ const Rosett = (() => {
   let mal, buf, spela = null, i = -1; const stada = () => { mal?.slang(); mal = null; el.remove() };
   // spelar serien fram till slutruta; ropar framme() när öglorna lösts upp, så att knappen kan tona fram under bandet
   const hamta = k => { if (k < antal && !buf.has(k)) { const o = {}; buf.set(k, o); o.p = ruta(k).p.then(avkoda).then(m => { o.m = m }); o.p.catch(() => {}) } };
-  let slutruta = VILA;
+  let slutruta = 0;
   const kor = framme => spela = new Promise((ok, fel) => { let t0 = 0, senast = performance.now(), livs = senast, klar = false; const i0 = i;
     // vakt: om webbläsaren slutar rita (utan att sidan är dold) går kortet vidare ändå
     const vakt = setInterval(() => { const n = performance.now(); if (document.hidden) livs = n; else if (n - livs > 4000) nej() }, 500), av = () => { klar = true; clearInterval(vakt) }, slut = () => { av(); ok() }, nej = e => { av(); fel(e) };
@@ -94,29 +94,28 @@ const Rosett = (() => {
         if (j > i) { mal.rita(buf.get(j).m, j); if (i < 0) img.style.visibility = 'hidden'; for (const [k, o] of buf) if (k <= j) { o.p.then(() => o.m.close?.()).catch(() => {}); buf.delete(k) } i = j; senast = n }
         else if (n - senast > 3000) return nej();
         if (vill > i) t0 = n - (i - i0 - 1) * MS; for (let k = i + 1; k <= i + 6; k++) hamta(k) }
-      if (i >= FRAM) framme?.();
+      if (i >= slutruta - SLUT) framme?.();
       if (i >= slutruta) return slut(); requestAnimationFrame(steg) } catch (e) { nej(e) } }; requestAnimationFrame(steg) });
   async function knytUpp(framme) {
     let sagt = false; const f = () => { if (!sagt) { sagt = true; framme() } };
     try {
-      await Promise.race([redo, data.then(() => redo), vanta(9000).then(() => { throw 0 })]); mal = malare(); if (!mal) throw 0; buf = new Map();
-      if (matchMedia('(prefers-reduced-motion:reduce)').matches) { await tona(0); i = VILA - 1; hamta(VILA); await kor(f); img.style.visibility = 'hidden'; await tona(1); return }
+      await Promise.race([redo, data.then(() => redo), vanta(9000).then(() => { throw 0 })]); if (matchMedia('(prefers-reduced-motion:reduce)').matches) { setTimeout(f, 400); await tona(0); return stada() }
+      mal = malare(); if (!mal) throw 0; buf = new Map(); slutruta = antal - 1;
       for (let k = 0; k < 6; k++) hamta(k); await Promise.race([Promise.all([...buf.values()].map(o => o.p)), vanta(5000).then(() => { throw 0 })]);
-      await kor(f);
+      await kor(f); stada();
     } catch { f(); await tona(0); stada() }
   }
-  // när man trycker på knappen glider bandet undan
+  // är bandet fortfarande på väg ut får det dra klart
   async function bort() {
     if (!mal || !el.isConnected) return;
-    if (matchMedia('(prefers-reduced-motion:reduce)').matches) { await tona(0); return stada() }
-    slutruta = antal - 1; try { await spela; if (i < slutruta) await kor() } catch { await tona(0) } stada();
+    try { await spela } catch { await tona(0) } stada();
   }
   return { klar: data.catch(() => {}), knytUpp, bort, nej() { el.classList.remove('nej'); void el.offsetWidth; el.classList.add('nej') }, el };
 })();
 
 // Kortet ligger krypterat i paket.bin (AES-256-GCM). Nyckeln är koden efter # i QR-länken.
 const VARV = 600000, KOD = location.hash.slice(1), knyt = document.getElementById('knyt'), svar = document.getElementById('svar'), sov = ms => new Promise(r => setTimeout(r, ms));
-const hamta = (n = '', forsok = n ? 0 : 3) => fetch(`paket${n}.bin?v=33e55ea0`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).catch(async e => { if (!forsok) throw e; await new Promise(r => setTimeout(r, 400)); return hamta(n, forsok - 1) });
+const hamta = (n = '', forsok = n ? 0 : 3) => fetch(`paket${n}.bin?v=2be8ddaa`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).catch(async e => { if (!forsok) throw e; await new Promise(r => setTimeout(r, 400)); return hamta(n, forsok - 1) });
 // Resten hämtas ett paket i taget medan man läser och skriver. Tappas nätet försöker den igen.
 const ANTAL = 8, delar = Array.from({ length: ANTAL + 1 }, () => { const o = {}; o.p = new Promise(r => o.ok = r); return o });
 (async () => { await Rosett.klar; for (let n = 2; n <= ANTAL; n++) for (let v = 500; ; v = Math.min(8000, v * 2)) try { delar[n].ok(await hamta(n)); break } catch { await new Promise(r => setTimeout(r, v)) } })();
@@ -151,11 +150,10 @@ knyt.addEventListener('click', async () => {
   const s = getComputedStyle(el).scale; el.classList.remove('lockar'); el.animate([{ scale: s === 'none' ? 1 : s }, { scale: 1 }], 160);
   const sen = setTimeout(() => el.classList.add('vantar'), 500);
   try { await kortet } catch { clearTimeout(sen); el.classList.remove('vantar'); svar.textContent = 'Skanna QR-koden för att öppna kortet.'; Rosett.nej(); igang = false; return }
+  // bandet dras ut i ett enda drag och bildspelet tar vid direkt, så bilderna och musiken måste ha kommit först
+  await Promise.all([__kort.klar, Promise.race([musik, sov(6000)])]);
   clearTimeout(sen); el.classList.remove('vantar'); svar.textContent = ''; knyt.remove();
-  await Rosett.knytUpp(() => {});
-  // är nätet långsamt ligger bandet kvar tills bilderna och musiken har kommit
-  const v2 = setTimeout(() => el.classList.add('vantar'), 700); await Promise.all([__kort.klar, Promise.race([musik, sov(6000)])]); clearTimeout(v2); el.classList.remove('vantar');
-  Rosett.bort().then(() => { document.getElementById('rosettstil').textContent = '#hang{display:none}'; svar.remove() }); await sov(550); __kort.starta();
+  await Rosett.knytUpp(() => __kort.starta()); document.getElementById('rosettstil').textContent = '#hang{display:none}'; svar.remove();
 });
 </script>
 </body>
